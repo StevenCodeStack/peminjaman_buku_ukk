@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  url = env("DATABASE_URL")
+  provider = "mysql"
+}
+
+model book {
+  id          String        @id @db.VarChar(255) @default(cuid())
+  title       String        @db.VarChar(255)
+  author      String        @db.VarChar(255)
+  page        Int
+  amount      Int           @default(1)
+  createdAt   DateTime     @default(now()) @db.Timestamp(0)
+  updatedAt   DateTime     @default(now()) @db.Timestamp(0)@updatedAt
+  transaction transaction[]
+}
+
+model returnConfirmation {
+  id            String      @id @db.VarChar(255)@default(cuid())
+  transactionId String      @db.VarChar(255)
+  adminId       String?     @db.VarChar(255)
+  confirm       Boolean?
+  confirmedAt DateTime? @db.Timestamp(0)
+  createdAt     DateTime   @default(now()) @db.Timestamp(0)
+  updatedAt     DateTime   @default(now()) @db.Timestamp(0)@updatedAt
+  transaction   transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "returnconfirmation_ibfk_1")
+  admin          user?       @relation(fields: [adminId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "returnconfirmation_ibfk_2")
+
+  @@index([adminId], map: "adminId")
+  @@index([transactionId], map: "transactionId")
+}
+
+model transaction {
+  id                 String               @id @db.VarChar(255)@default(cuid())
+  bookId             String               @db.VarChar(255)
+  userId             String               @db.VarChar(255)
+  expiredDate        DateTime            @default(dbgenerated("(now() + interval 7 day)")) @db.Timestamp(0)
+  returned           Boolean              @default(false)
+  returnedAt         DateTime?            @db.DateTime(0)
+  createdAt          DateTime            @default(now()) @db.Timestamp(0)
+  updatedAt          DateTime            @default(now()) @db.Timestamp(0) @updatedAt
+  returnconfirmation returnConfirmation[]
+  book               book                 @relation(fields: [bookId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "transaction_ibfk_1")
+  user               user                 @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "transaction_ibfk_2")
+
+  @@index([bookId], map: "bookId")
+  @@index([userId], map: "userId")
+}
+
+model user {
+  id                 String               @id @db.VarChar(255)@default(cuid())
+  name               String               @db.VarChar(255)
+  email              String               @unique(map: "email") @db.VarChar(255)
+  password           String               @db.VarChar(255)
+  type               user_type
+  confirmed          Boolean             @default(false)
+  createdAt          DateTime            @default(now()) @db.Timestamp(0)
+  updatedAt          DateTime            @default(now()) @db.Timestamp(0) @updatedAt
+  returnconfirmation returnConfirmation[]
+  transaction        transaction[]
+}
+
+enum user_type {
+  admin
+  user
+}
